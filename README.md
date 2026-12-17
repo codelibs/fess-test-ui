@@ -1,15 +1,15 @@
 # Fess UI Test
 
-Automated UI testing suite for [Fess](https://fess.codelibs.org/) (Enterprise Search Server) using Playwright with Python. This repository provides comprehensive end-to-end testing for Fess admin interface functionality across multiple versions and search engine configurations.
+Automated UI testing suite for [Fess](https://fess.codelibs.org/) (Enterprise Search Server) using Playwright with Python. This repository provides end-to-end testing for Fess admin interface functionality across multiple versions and search engine configurations.
 
 ## Key Features
 
 - **Multi-Version Testing**: Supports Fess 15.x and snapshot builds across different OS distributions (Debian, AL2023, Noble)
 - **Multi-Engine Support**: Tests against OpenSearch 3.x
-- **Comprehensive Admin UI Coverage**: Tests all major admin functionality including search configurations, dictionaries, user management, and content management
+- **Admin UI Coverage**: Tests admin functionality including search configurations, dictionaries, user management, and content management
 - **Docker-Based**: Fully containerized test environment with dynamic compose file selection
 - **Multi-Language UI Testing**: Runs against all 16 supported Fess UI locales, defaulting to a random pick per run
-- **Enhanced Logging**: Comprehensive logging with configurable levels and browser interaction tracking
+- **Logging**: Logging with configurable levels and browser interaction tracking
 
 ## Tech Stack
 
