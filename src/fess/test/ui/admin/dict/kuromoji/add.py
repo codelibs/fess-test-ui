@@ -51,10 +51,11 @@ def run(context: FessContext) -> None:
     page.fill("input[name=\"token\"]", label_name)
 
     # Fill input[name="segmentation"]
-    page.fill("input[name=\"segmentation\"]", "全文 検索 エンジン")
+    # the segments have to spell the token, or the search engine cannot load the dictionary
+    page.fill("input[name=\"segmentation\"]", f"{label_name[:5]} {label_name[5:]}")
 
     # Fill input[name="reading"]
-    page.fill("input[name=\"reading\"]", "ゼンブン ケンサク エンジン")
+    page.fill("input[name=\"reading\"]", "ゼンブン ケンサク")
 
     # Fill input[name="pos"]
     page.fill("input[name=\"pos\"]", "カスタム名詞")

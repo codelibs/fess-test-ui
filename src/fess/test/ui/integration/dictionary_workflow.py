@@ -86,8 +86,9 @@ def run(context: FessContext) -> None:
         page.wait_for_load_state("domcontentloaded")
 
         page.fill("input[name=\"token\"]", test_word)
-        page.fill("input[name=\"segmentation\"]", "全文 検索 エンジン")
-        page.fill("input[name=\"reading\"]", "ゼンブン ケンサク エンジン")
+        # the segments have to spell the token, or the search engine cannot load the dictionary
+        page.fill("input[name=\"segmentation\"]", f"{test_word[:8]} {test_word[8:]}")
+        page.fill("input[name=\"reading\"]", "ゼンブン ケンサク")
         page.fill("input[name=\"pos\"]", "名詞")
         page.click(f'button:has-text("{t(Labels.CRUD_BUTTON_CREATE)}")')
         # Register for cleanup before verifying. If an assertion below fails

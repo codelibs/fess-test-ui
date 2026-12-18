@@ -62,10 +62,10 @@ def run(context: FessContext) -> None:
 
     # Fill input[name="segmentation"]
     logger.info("Step 8: Update form fields")
-    page.fill("input[name=\"segmentation\"]", "全文検索 システム")
+    page.fill("input[name=\"segmentation\"]", label_name)
 
     # Fill input[name="reading"]
-    page.fill("input[name=\"reading\"]", "ゼンブンケンサク システム")
+    page.fill("input[name=\"reading\"]", "ゼンブンケンサク")
 
     # Fill input[name="pos"]
     page.fill("input[name=\"pos\"]", "カスタム")
