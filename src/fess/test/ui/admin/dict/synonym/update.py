@@ -5,6 +5,7 @@ from fess.test import assert_equal, assert_not_equal
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.admin._persisted import assert_persisted
 from playwright.sync_api import Playwright, sync_playwright
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,10 @@ def run(context: FessContext) -> None:
     logger.info("Step 9: Submit form to update entry")
     page.click(f'button:has-text("{t(Labels.CRUD_BUTTON_UPDATE)}")')
     assert_equal(page.url, context.url("/admin/dict/synonym/list/1?dictId=c3lub255bS50eHQ="))
+
+    logger.info("Reopening the entry to check what was saved")
+    page.click(f"text=[{label_name}]")
+    assert_persisted(page, {"inputs": label_name, "outputs": f"{label_name}\n更新テスト"})
 
     logger.info("Step 10: Verify entry was updated (redirected to list page 1)")
     page.wait_for_load_state("domcontentloaded")

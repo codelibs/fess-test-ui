@@ -5,6 +5,7 @@ from fess.test import assert_equal, assert_not_equal
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.admin._persisted import assert_persisted
 from playwright.sync_api import Playwright, sync_playwright
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,7 @@ def run(context: FessContext) -> None:
 
     page: "Page" = context.get_admin_page()
     label_name: str = context.create_label_name()
+    changed = f"{label_name}x"
     logger.debug(f"Using test label: {label_name}")
 
     # Click text=システム
@@ -62,16 +64,25 @@ def run(context: FessContext) -> None:
 
     # Fill input[name="input"]
     logger.info("Step 9: Update form field")
-    page.fill("input[name=\"input\"]", label_name)
+    page.fill("input[name=\"input\"]", changed)
 
     # Click text=更新
     logger.info("Step 10: Submit form to update entry")
     page.click(f'button:has-text("{t(Labels.CRUD_BUTTON_UPDATE)}")')
     assert_equal(page.url, context.url("/admin/dict/stopwords/list/1?dictId=ZW4vc3RvcHdvcmRzLnR4dA=="))
 
-    logger.info("Step 11: Verify entry was updated (redirected to list page 1)")
-    page.wait_for_load_state("domcontentloaded")
-    # Entry may be on any page; URL redirect to list/1 confirms update succeeded
+    logger.info("Reopening the entry to check what was saved")
+    page.goto(context.url("/admin/dict/stopwords/list/2?dictId=ZW4vc3RvcHdvcmRzLnR4dA=="))
+    page.click(f"text={changed}")
+    assert_persisted(page, {"input": changed})
+
+    logger.info("Putting the entry back for delete.py")
+    page.fill("input[name=\"input\"]", label_name)
+    page.click(f'button:has-text("{t(Labels.CRUD_BUTTON_UPDATE)}")')
+    assert_equal(page.url, context.url("/admin/dict/stopwords/list/1?dictId=ZW4vc3RvcHdvcmRzLnR4dA=="))
+    page.goto(context.url("/admin/dict/stopwords/list/2?dictId=ZW4vc3RvcHdvcmRzLnR4dA=="))
+    page.click(f"text={label_name}")
+    assert_persisted(page, {"input": label_name})
 
     logger.info("Stopwords dictionary update test completed successfully")
 

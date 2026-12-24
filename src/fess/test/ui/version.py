@@ -5,12 +5,13 @@ Fess 15.9 (codelibs/fess#3460) serves the search pages -- /, /search, /help,
 theme SPA and renders errors in place; 15.8 and earlier serve JSPs
 and redirect errors through error/redirect.jsp. A module asserting one of the
 two UIs therefore keeps its JSP-era version next to it as <module>_jsp.py,
-unchanged, and its run() starts with
+and its run() starts with
 
     if run_jsp_variant(context, <module>_jsp):
         return
 
-so both lines run real assertions. Delete the *_jsp.py modules, this switch
+so both lines run real assertions; one whose UIs differ only in where to look
+branches on serves_theme(). Delete the *_jsp.py modules, those branches, this switch
 and the JSP-only keys in fess.test.i18n once no workflow targets Fess 15.8
 or earlier (compose-fess15*.yaml).
 """
@@ -82,6 +83,12 @@ GO_FRAGMENT_SINCE = (15, 10)
 # taken (fess#3820); before it the create replaced the stored user, with its
 # password and roles, and was answered as a success.
 USER_NAME_CONFLICT_SINCE = (15, 10)
+
+
+def serves_theme(context: FessContext) -> bool:
+    """Whether the search pages are the theme SPA (15.9+) rather than JSPs;
+    for checks that differ only in where they look."""
+    return fess_version(context) >= STATIC_THEME_SINCE
 
 
 def skip_before_theme(context: FessContext, module: str) -> bool:

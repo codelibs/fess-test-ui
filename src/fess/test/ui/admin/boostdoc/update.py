@@ -4,6 +4,7 @@ from fess.test import assert_equal, assert_startswith
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.admin._persisted import assert_persisted
 from playwright.sync_api import Playwright, sync_playwright
 
 logger = logging.getLogger(__name__)
@@ -49,15 +50,18 @@ def run(context: FessContext) -> None:
     logger.info("Step 4: Editing boostdoc details")
     page.click(f"text={t(Labels.CRUD_BUTTON_EDIT)}")
     assert_equal(page.url, context.url("/admin/boostdoc/"))
-    page.fill("input[name=\"sortOrder\"]", "1")
+    page.fill("input[name=\"sortOrder\"]", "7")
 
     # Step 5: Update boostdoc
     logger.info("Step 5: Updating boostdoc")
     page.click(f'button:has-text("{t(Labels.CRUD_BUTTON_UPDATE)}")')
     assert_equal(page.url, context.url("/admin/boostdoc/"))
 
+    logger.info("Reopening the record to check what was saved")
+    page.click(rf"text=/.*url\.matches\(\"https://{label_name}/\.\*\"\).*/")
+    assert_persisted(page, {"sortOrder": "7"})
+
     logger.info("Boostdoc update test completed successfully")
-    # TODO check content
 
 
 if __name__ == "__main__":

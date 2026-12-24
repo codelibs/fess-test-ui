@@ -59,6 +59,14 @@ def run(context: FessContext) -> None:
     page.click(f'button:has-text("{t(Labels.CRUD_BUTTON_UPDATE)}")')
     assert_equal(page.url, context.url("/admin/group/"))
 
+    logger.info("Reopening the record to check what was saved")
+    page.click(f"text={label_name}")
+    # Read on the details page, not with assert_persisted: Fess never fills
+    # gidNumber on the group edit form (admin_group_edit.jsp has a bare <input>
+    # for it), so the form is blank whatever is stored.
+    assert_equal(page.input_value("input[name=\"attributes.gidNumber\"]"), "300",
+                 "the saved gidNumber is not what the details page shows")
+
     logger.info("Group update test completed successfully")
 
 if __name__ == "__main__":

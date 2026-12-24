@@ -1,9 +1,10 @@
 import logging
 
-from fess.test import assert_equal, assert_not_equal, assert_startswith
+from fess.test import assert_equal, assert_startswith
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.admin._persisted import assert_persisted
 from playwright.sync_api import Playwright, sync_playwright
 
 logger = logging.getLogger(__name__)
@@ -60,11 +61,9 @@ def run(context: FessContext) -> None:
     page.wait_for_load_state("domcontentloaded")
     assert_equal(page.url, context.url("/admin/pathmap/"))
 
-    # Step 7: Verify pattern still present
-    logger.info("Step 7: Verifying pattern still in list")
-    table_content: str = page.inner_text("table")
-    assert_not_equal(table_content.find(f"/old-{name}/.*"), -1,
-                     f"/old-{name}/.* not found in table after update")
+    logger.info("Reopening the record to check what was saved")
+    page.locator(f"tr:has-text('/old-{name}/')").click()
+    assert_persisted(page, {"userAgent": f"UpdatedAgent-{name}", "sortOrder": "10"})
 
     logger.info("Pathmap update test completed successfully")
 

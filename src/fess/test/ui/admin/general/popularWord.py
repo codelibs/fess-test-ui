@@ -1,24 +1,34 @@
-"""
-Exercise the search-log + popular-word pipeline.
+"""Popular words: what visitors search for is offered back to them.
 
-Runs several searches against seeded data (created by search/seed),
-then verifies the admin popular-word page loads cleanly. This module
-replaces the previous time.sleep(60)×10 implementation.
+The word travels search -> search log -> Log Aggregator job -> suggest index ->
+/api/v2/popular-words -> home page. It counts as popular once 10 visitors have
+searched for it (suggest.popular.word.query.freq).
 
-Requires search_seed to have run earlier in the same main.py execution
-(or manually seeded when run stand-alone).
+Requires search/seed to have indexed the sample site.
 """
 import logging
+import time
+import uuid
+from typing import List
 
+import requests
 from playwright.sync_api import Playwright, sync_playwright
 
 from fess.test import assert_true
+from fess.test.i18n import t
+from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.search._visitors import (POLL_INTERVAL, prepare_suggest_index,
+                                           search_as_new_visitor, wait_for_word)
+from fess.test.ui.version import serves_theme
 
 logger = logging.getLogger(__name__)
 
-SEARCH_TERM = "intro"
-SEARCH_REPEATS = 10
+# words the sample site holds; the run takes one that is not popular yet
+CANDIDATES = ("guide", "label", "page", "sample", "document", "thumbnail")
+VISITORS = 12
+# the home page asks with the default seed, whose answer is cached for a minute
+HOME_TIMEOUT = 90
 
 
 def setup(playwright: Playwright) -> FessContext:
@@ -27,27 +37,45 @@ def setup(playwright: Playwright) -> FessContext:
     return context
 
 
+def _popular_words(context: FessContext) -> List[str]:
+    # a new seed every time, so that no cached list is answered
+    response = requests.get(context.url("/api/v2/popular-words"),
+                            params={"seed": uuid.uuid4().hex}, timeout=30)
+    response.raise_for_status()
+    return response.json()["response"]["popular_words"]
+
+
 def run(context: FessContext) -> None:
     logger.info("Starting popularWord")
-    page = context.get_wrapped_page() or context.get_admin_page()
+    prepare_suggest_index(context, context.get_admin_page())
+    already = _popular_words(context)
+    word = next((w for w in CANDIDATES if w not in already), CANDIDATES[0])
+    logger.info(f"popular before: {already}; searching for {word!r}")
 
-    # 1) Drive searches to generate popular-word data
-    for i in range(SEARCH_REPEATS):
-        page.goto(context.url(f"/search/?q={SEARCH_TERM}"))
-        page.wait_for_load_state("domcontentloaded")
-        logger.debug(f"search #{i+1} completed")
+    for _ in range(VISITORS):
+        hits = search_as_new_visitor(context, word)
+        assert_true(hits > 0, f"{word!r} finds nothing, so it can never become popular")
+    wait_for_word(lambda: _popular_words(context), word, "the popular words")
 
-    # 2) Open admin popular-word page
-    page.goto(context.url("/admin/popularword/"))
-    page.wait_for_load_state("domcontentloaded")
-
-    body = page.inner_text("body")
-    # Lenient assertion: page loads and contains either the search term
-    # or a popular-word header. Exact aggregation timing is out of scope —
-    # the test verifies the pipeline doesn't crash.
-    assert_true(SEARCH_TERM in body or "popular" in body.lower(),
-                f"popularword admin page did not contain expected content "
-                f"(term={SEARCH_TERM}; first 300 chars of body): {body[:300]}")
+    theme = serves_theme(context)
+    links = "#home-popular-words a" if theme else \
+        f'p:has-text("{t(Labels.SEARCH_POPULAR_WORD)}") a'
+    with context.guest_page() as page:
+        deadline = time.monotonic() + HOME_TIMEOUT
+        while True:
+            url = context.url(f"/?browser_lang={context.lang}")
+            if theme:
+                with page.expect_response(lambda r: "/api/v2/popular-words" in r.url):
+                    page.goto(url)
+            else:
+                page.goto(url)
+            page.wait_for_load_state("networkidle")
+            shown = page.locator(links).all_inner_texts()
+            if word in shown or time.monotonic() > deadline:
+                break
+            time.sleep(POLL_INTERVAL)
+        assert_true(word in shown,
+                    f"{word!r} is popular but the home page offers {shown}")
 
     logger.info("popularWord completed")
 

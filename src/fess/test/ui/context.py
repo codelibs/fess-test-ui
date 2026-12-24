@@ -6,6 +6,7 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Callable, Any, Optional, TYPE_CHECKING
+from urllib.parse import urlparse
 
 import requests
 from playwright.sync_api import Playwright
@@ -262,7 +263,13 @@ class FessContext:
         return self._playwright.chromium.launch(headless=headless, slow_mo=500)
 
     def login(self, username: str = os.environ.get("FESS_USERNAME", "admin"),
-              password: str = os.environ.get("FESS_PASSWORD", "admin")) -> bool:
+              password: str = os.environ.get("FESS_PASSWORD", "admin")) -> None:
+        """Sign the shared session in as an administrator.
+
+        Raises AssertionError unless the admin console then opens. Where the
+        form answers is no evidence: for admin/admin, Fess 15.10 shows the
+        password change form under /login/ with the session already signed in.
+        """
         page: "Page" = self._current_page if self._current_page is not None else self._context.new_page()
 
         # First navigation: include browser_lang to set the Fess session locale.
@@ -278,10 +285,14 @@ class FessContext:
 
         page.fill(f'[placeholder="{ph_user}"]', username)
         page.fill(f'[placeholder="{ph_pass}"]', password)
-        page.click(f'button:has-text("{login_text}")')
+        with page.expect_navigation():
+            page.click(f'button:has-text("{login_text}")')
 
+        page.goto(f"{self._base_url}/admin/dashboard/")
+        if not urlparse(page.url).path.startswith("/admin/"):
+            raise AssertionError(
+                f"login as {username} did not reach the admin console, got {page.url}")
         logger.debug(f"URL: {page.url}")
-        return True  # TODO
 
     @contextmanager
     def guest_page(self):

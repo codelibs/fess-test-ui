@@ -25,8 +25,6 @@ class Labels:
     MENU_SCHEDULER_CONFIG = "labels.menu_scheduler_config"
     MENU_DICT = "labels.menu_dict"
     MENU_ACCESS_TOKEN = "labels.menu_access_token"
-    MENU_PLUGIN = "labels.menu_plugin"
-    MENU_STORAGE = "labels.menu_storage"
     MENU_CRAWL = "labels.menu_crawl"
     MENU_WEB = "labels.menu_web"
     MENU_FILE_SYSTEM = "labels.menu_file_system"
@@ -52,13 +50,8 @@ class Labels:
     MENU_SYSTEM_LOG = "labels.menu_system_log"
     MENU_SYSTEM_INFO = "labels.menu_system_info"
     MENU_SEARCH_LOG = "labels.menu_searchLog"
-    MENU_JOB_LOG = "labels.menu_jobLog"
-    MENU_CRAWLING_INFO = "labels.menu_crawling_info"
-    MENU_LOG = "labels.menu_log"
     MENU_FAILURE_URL = "labels.menu_failure_url"
     MENU_SEARCH_LIST = "labels.menu_search_list"
-    MENU_BACKUP = "labels.menu_backup"
-    MENU_MAINTENANCE = "labels.menu_maintenance"
     MENU_ADMINISTRATION = "labels.administration"
 
     # ---- CRUD link (top of list page) --------------------------------
@@ -146,10 +139,7 @@ class Labels:
     THEME_SET_DEFAULT = "labels.theme_set_default"
 
     # ---- Read-only page markers (for body-content assertions) --------
-    SYSTEM_INFO_FESS_PROP_TITLE = "labels.system_info_fess_prop_title"
     LIST_COULD_NOT_FIND_CRUD_TABLE = "labels.list_could_not_find_crud_table"
-    SEARCHLOG_QUERY_ID = "labels.searchlog_queryid"
-    SEARCHLOG_ACCESS_TYPE = "labels.searchlog_accesstype"
 
     # The per-row job-status badge on admin_joblog.jsp:88-90, rendered only
     # while jobStatus == Constants.RUNNING. deleteall.py polls for its
@@ -158,5 +148,7 @@ class Labels:
     # asserting either list empties out is only sound once no job is in
     # flight. The seed crawl outlives search_seed's doc-count wait.
     JOBLOG_STATUS_RUNNING = "labels.joblog_status_running"
-    FAILURE_URL_ERROR_COUNT = "labels.failure_url_search_error_count"
-    FAILURE_URL_ERROR_NAME = "labels.failure_url_search_error_name"
+
+    # ---- JSP search pages (Fess 15.8 and earlier) -------------------
+    SEARCH_RELATED_QUERIES = "labels.search_related_queries"
+    SEARCH_POPULAR_WORD = "labels.search_popular_word_word"

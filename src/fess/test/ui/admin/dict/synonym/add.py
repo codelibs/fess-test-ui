@@ -1,7 +1,7 @@
 
 import logging
 
-from fess.test import assert_equal, assert_not_equal
+from fess.test import assert_contains, assert_equal, assert_not_equal
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
@@ -60,6 +60,8 @@ def run(context: FessContext) -> None:
 
     logger.info("Step 7: Verify entry was created (redirected to list page 1)")
     page.wait_for_load_state("domcontentloaded")
+    assert_contains(page.inner_text("section.content"), f"[{label_name}]",
+                    f"{label_name} is not listed after creating it")
     # URL redirect to list/1 confirms creation succeeded
 
     logger.info("Synonym dictionary add test completed successfully")

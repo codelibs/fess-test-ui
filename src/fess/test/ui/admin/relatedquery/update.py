@@ -4,6 +4,7 @@ from fess.test import assert_equal, assert_startswith
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.admin._persisted import assert_persisted
 from playwright.sync_api import Playwright, sync_playwright
 
 logger = logging.getLogger(__name__)
@@ -58,12 +59,16 @@ def run(context: FessContext) -> None:
 
     # Fill text=n2sm
     logger.info("Step 7: Update query field")
-    page.fill("text=n2sm", "elasticsearch")
+    page.fill("textarea[name=\"queries\"]", "elasticsearch")
 
     # Click text=更新
     logger.info("Step 8: Submit form to update related query")
     page.click(f'button:has-text("{t(Labels.CRUD_BUTTON_UPDATE)}")')
     assert_equal(page.url, context.url("/admin/relatedquery/"))
+
+    logger.info("Reopening the record to check what was saved")
+    page.click(f"text={label_name}")
+    assert_persisted(page, {"queries": "elasticsearch"})
 
     logger.info("Relatedquery update test completed successfully")
 

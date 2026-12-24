@@ -1,8 +1,10 @@
 """Layout overflow detector for long-translation languages.
 
-For a fixed set of pages, evaluates DOM elements (.nav-link, .btn) and
-checks that none are completely off-screen. Soft-warns on text overflow
+For a fixed set of pages, checks that the page does not scroll sideways and
+that no .nav-link or .btn is shown outside it. Soft-warns on text overflow
 within their container (since some ellipsis is acceptable).
+
+Requires search/seed to have indexed the sample site.
 
 Detects bug categories:
   2. Layout broken from long translations
@@ -13,16 +15,19 @@ from playwright.sync_api import Playwright, sync_playwright
 
 from fess.test import assert_true
 from fess.test.ui import FessContext
+from fess.test.ui.version import serves_theme
 
 logger = logging.getLogger(__name__)
 
 
-PAGES_TO_CHECK = [
-    "/search/",
-    "/admin/",
-    "/admin/dashboard/",
-    "/admin/scheduler/",
-]
+# page -> what shows that it has been rendered
+PAGES_TO_CHECK = {
+    "/search/": "#home-view:not([hidden])",
+    "/search/?q=page": "#results h3.title a.link",
+    "/admin/": ".main-sidebar",
+    "/admin/dashboard/": ".main-sidebar",
+    "/admin/scheduler/": ".main-sidebar",
+}
 
 
 def setup(playwright: Playwright) -> FessContext:
@@ -39,10 +44,20 @@ def run(context: FessContext) -> None:
     logger.info(f"Starting search/layout_overflow (lang={context.lang})")
     page = context.get_wrapped_page() or context.get_admin_page()
 
+    pages = dict(PAGES_TO_CHECK)
+    if not serves_theme(context):
+        pages.update({"/search/": "#contentQuery",
+                      "/search/?q=page": "#result h3.title a.link"})
     hard_failures = []
-    for path in PAGES_TO_CHECK:
+    for path, ready in pages.items():
         page.goto(context.url(path))
-        page.wait_for_load_state("domcontentloaded")
+        page.wait_for_selector(ready)
+        page.wait_for_load_state("networkidle")
+
+        excess = page.evaluate(
+            "() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        if excess > 1:
+            hard_failures.append(f"{path}: the page scrolls sideways by {excess}px")
 
         soft_overflow = page.evaluate("""
             () => {
@@ -66,7 +81,8 @@ def run(context: FessContext) -> None:
               const items = document.querySelectorAll('.nav-link, .btn');
               return [...items].filter(el => {
                 const r = el.getBoundingClientRect();
-                return r.width > 0 && (r.left < -100 || r.top < -100);
+                return r.width > 0 && (r.left < -100 || r.top < -100
+                  || r.right > document.documentElement.clientWidth + 1);
               }).map(el => (el.innerText || '').slice(0, 50));
             }
         """)

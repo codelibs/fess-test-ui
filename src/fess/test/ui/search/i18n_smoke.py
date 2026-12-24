@@ -1,8 +1,12 @@
 """i18n completeness smoke test.
 
-Loads the search top page and admin top page and asserts:
-  - No 'unknown.label' / '???labels.x???' / raw '${...}' markers leak.
-  - A small set of expected labels (looked up via t()) appear in the body.
+The search pages are the theme SPA, which shows the raw key of a string its
+bundle lacks, so each view is rendered and compared with the bundle's keys, in
+the visible text and in the attributes the theme translates. The admin top page
+is checked for '???labels.x???' and raw '${...}' markers, and for one label
+looked up via t().
+
+Requires search/seed to have indexed the sample site.
 
 Detects bug categories:
   1. i18n missing / fallback to English / untranslated key markers
@@ -12,10 +16,12 @@ import re
 
 from playwright.sync_api import Playwright, sync_playwright
 
-from fess.test import assert_true
+from fess.test import assert_equal, assert_true
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.search._theme import BUNDLE_PATH, theme_locale
+from fess.test.ui.version import serves_theme
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +30,39 @@ logger = logging.getLogger(__name__)
 _MISSING_KEY_PATTERN = re.compile(r'\?{2,}labels\.[A-Za-z0-9_.]+\?{2,}')
 # Raw JSP/EL expression leaks
 _JSP_RESIDUE_PATTERN = re.compile(r'\$\{[^}]+\}')
+
+
+# theme view -> what shows that it has been rendered
+THEME_PAGES = {
+    "/?": "#home-view:not([hidden])",
+    "/search/?q=page&": "#results h3.title a.link",
+    "/search/advance/?": "#advance-view:not([hidden])",
+    "/help/?": "#help-view .help-section",
+    "/profile/?": "#profile-view:not([hidden])",
+}
+
+_RAW_KEYS_JS = """
+keys => {
+  const known = new Set(keys);
+  const found = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent.trim();
+    if (known.has(text) && node.parentElement.getClientRects().length) found.add(text);
+  }
+  for (const name of ['placeholder', 'aria-label', 'title', 'alt'])
+    for (const el of document.querySelectorAll(`[${name}]`))
+      if (known.has(el.getAttribute(name))) found.add(el.getAttribute(name));
+  // a key that no bundle has at all is not in `keys`, but is rendered as itself
+  for (const el of document.querySelectorAll('[data-i18n]'))
+    if (el.textContent === el.dataset.i18n) found.add(el.dataset.i18n);
+  for (const [name, data] of [['placeholder', 'i18nPlaceholder'],
+                              ['aria-label', 'i18nAriaLabel'], ['alt', 'i18nAlt']])
+    for (const el of document.querySelectorAll(`[data-i18n-${name}]`))
+      if (el.getAttribute(name) === el.dataset[data]) found.add(el.dataset[data]);
+  return [...found];
+}
+"""
 
 
 def setup(playwright: Playwright) -> FessContext:
@@ -55,12 +94,26 @@ def run(context: FessContext) -> None:
     logger.info(f"Starting search/i18n_smoke (lang={context.lang})")
     page = context.get_wrapped_page() or context.get_admin_page()
 
-    # 1. Search top
-    page.goto(context.url("/search/"))
-    page.wait_for_load_state("domcontentloaded")
-    body = page.inner_text("body")
-    _check_no_untranslated_keys(body, "/search/")
-    _check_no_jsp_residue(body, "/search/")
+    # 1. Theme views
+    if not serves_theme(context):
+        for path in ("/", "/search/?q=page", "/help/"):
+            page.goto(context.url(path))
+            page.wait_for_load_state("domcontentloaded")
+            body = page.inner_text("body")
+            _check_no_untranslated_keys(body, path)
+            _check_no_jsp_residue(body, path)
+    else:
+        keys = sorted(set(context.api_get(BUNDLE_PATH.format(locale="en")))
+                      | set(context.api_get(BUNDLE_PATH.format(locale=theme_locale()))))
+        for path, ready in THEME_PAGES.items():
+            page.goto(context.url(f"{path}browser_lang={context.lang}"))
+            page.wait_for_selector(ready)
+            page.wait_for_load_state("networkidle")
+            # an unnoticed fallback to English would show no raw key at all
+            assert_equal(page.evaluate("() => document.documentElement.lang"),
+                         theme_locale(), f"{path} is rendered in another language")
+            raw = page.evaluate(_RAW_KEYS_JS, keys)
+            assert_equal(raw, [], f"untranslated theme keys shown on {path}: {raw[:5]}")
 
     # 2. Admin top
     page.goto(context.url("/admin/"))

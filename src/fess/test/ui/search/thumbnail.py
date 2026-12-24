@@ -1,22 +1,32 @@
-"""Verify that the thumbnail page is indexed and img.thumbnail renders when enabled.
+"""A page with an og:image gets a thumbnail in the results once the setting is on.
 
-Thumbnail images (img.thumbnail) only appear when the Fess 'Thumbnail Support'
-setting is active AND the document has a thumbnail URL (e.g. extracted from
-og:image).  This test therefore checks two things:
-  1. Searching for 'thumbnail' returns at least one result (the sampledata
-     thumbnail/with_og.html page is indexed).
-  2. If thumbnail support is enabled in admin, at least one img.thumbnail
-     element is present in the results page.  When support is disabled the
-     absence of img.thumbnail is expected and the test passes with a warning.
+sampledata's thumbnail/with_og.html names thumbnail/thumb.png. The crawl queues
+the image, the Thumbnail Generator job (every minute) makes the thumbnail, and
+the results show it while 'Thumbnail View' is enabled under /admin/general/.
+The setting is off by default, so the module turns it on and puts it back.
+
+Requires search/seed to have indexed the sample site.
 """
 import logging
+import time
 
 from playwright.sync_api import Playwright, sync_playwright
 
 from fess.test import assert_true
+from fess.test.i18n import t
+from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.admin.general._saved import assert_saved
+from fess.test.ui.cleanup import Cleanup
+from fess.test.ui.version import serves_theme
 
 logger = logging.getLogger(__name__)
+
+GENERAL_PATH = "/admin/general/"
+FIELD = 'input[name="thumbnail"]'
+# one Thumbnail Generator period, plus slack
+TIMEOUT = 180
+POLL_INTERVAL = 5
 
 
 def setup(playwright: Playwright) -> FessContext:
@@ -25,61 +35,52 @@ def setup(playwright: Playwright) -> FessContext:
     return context
 
 
-def _thumbnail_support_enabled(context: FessContext) -> bool:
-    """Return True if the Fess 'Thumbnail Support' checkbox is checked."""
-    try:
-        page = context.get_wrapped_page() or context.get_admin_page()
-        page.goto(context.url("/admin/general/"))
-        page.wait_for_load_state("domcontentloaded")
-        cb = page.query_selector("input#thumbnail[type='checkbox']")
-        if cb is None:
-            return False
-        return cb.is_checked()
-    except Exception as exc:
-        logger.warning(f"Could not read thumbnail support flag: {exc}")
-        return False
+def _set_thumbnail(context: FessContext, page, enabled: bool) -> None:
+    page.goto(context.url(GENERAL_PATH))
+    page.wait_for_load_state("domcontentloaded")
+    if enabled:
+        page.check(FIELD)
+    else:
+        page.uncheck(FIELD)
+    page.click(f'button:has-text("{t(Labels.CRUD_BUTTON_UPDATE)}")')
+    page.wait_for_load_state("domcontentloaded")
+    assert_saved(page)
 
 
 def run(context: FessContext) -> None:
     logger.info("Starting search/thumbnail")
+    results = "#results" if serves_theme(context) else "#result"
+    links = f"{results} h3.title a.link"
+    # the JSP shows a placeholder until the thumbnail has loaded
+    thumbnails = f'{results} img.thumbnail[src*="thumbnail/"]'
     page = context.get_wrapped_page() or context.get_admin_page()
 
-    page.goto(context.url("/search/?q=thumbnail"))
+    page.goto(context.url(GENERAL_PATH))
     page.wait_for_load_state("domcontentloaded")
+    original = page.is_checked(FIELD)
+    try:
+        _set_thumbnail(context, page, True)
+        with context.guest_page() as guest:
+            deadline = time.monotonic() + TIMEOUT
+            while True:
+                guest.goto(context.url(f"/search/?browser_lang={context.lang}&q=thumbnail"))
+                guest.wait_for_selector(links)
+                guest.wait_for_load_state("networkidle")
+                # a thumbnail that is not generated yet answers 404: no picture
+                widths = guest.eval_on_selector_all(
+                    thumbnails, "imgs => imgs.map(i => i.naturalWidth)")
+                if any(widths) or time.monotonic() > deadline:
+                    break
+                time.sleep(POLL_INTERVAL)
+            assert_true(any(widths),
+                        f"no thumbnail was shown within {TIMEOUT}s: widths={widths}")
+    finally:
+        cleanup = Cleanup()
+        with cleanup.guard(f"thumbnail setting not restored to {original}"):
+            _set_thumbnail(context, page, original)
+        cleanup.escalate()
 
-    # 1. The thumbnail sampledata page must appear in results.
-    results = page.query_selector_all(".result-item, .searchResult, .hit, li.d-flex")
-    # Fallback: count anchor tags inside the result area
-    if len(results) == 0:
-        results = page.query_selector_all("div#result a.title-link, div.result a")
-    record_count_el = page.query_selector(".record-count, #recordCount, [class*='count']")
-    logger.info(f"result elements found: {len(results)}, "
-                f"record_count_el: {record_count_el is not None}")
-
-    # Verify at least one link to the sampledata thumbnail page.
-    links = page.query_selector_all("a[href*='thumbnail']")
-    assert_true(len(links) > 0,
-                "no link to thumbnail page in search results for q=thumbnail")
-    logger.info(f"found {len(links)} link(s) referencing 'thumbnail' in href")
-
-    # 2. img.thumbnail — conditional on thumbnailSupport being active.
-    thumb_enabled = _thumbnail_support_enabled(context)
-    logger.info(f"thumbnail support enabled: {thumb_enabled}")
-
-    # Re-navigate to results page after visiting admin.
-    page.goto(context.url("/search/?q=thumbnail"))
-    page.wait_for_load_state("domcontentloaded")
-
-    imgs = page.query_selector_all("img.thumbnail")
-    if thumb_enabled:
-        assert_true(len(imgs) > 0,
-                    "thumbnail support is ON but no img.thumbnail found for q=thumbnail")
-        logger.info(f"search/thumbnail completed: {len(imgs)} thumbnail img(s) rendered")
-    else:
-        logger.warning(
-            f"thumbnail support is OFF — img.thumbnail not rendered (expected); "
-            f"found {len(imgs)} img.thumbnail element(s)")
-        logger.info("search/thumbnail completed (thumbnailSupport disabled)")
+    logger.info("search/thumbnail completed")
 
 
 def destroy(context: FessContext) -> None:
@@ -90,5 +91,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     with sync_playwright() as p:
         ctx = setup(p)
-        try: run(ctx)
-        finally: destroy(ctx)
+        try:
+            run(ctx)
+        finally:
+            destroy(ctx)
