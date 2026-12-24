@@ -4,6 +4,7 @@ from fess.test import assert_contains, assert_equal
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.admin._persisted import assert_persisted
 from fess.test.ui.admin.dataconfig.add import HANDLER_NAME, _inject_handler
 from playwright.sync_api import Playwright, sync_playwright
 
@@ -49,9 +50,9 @@ def run(context: FessContext) -> None:
     assert_equal(page.url, context.url("/admin/dataconfig/"),
                  f"expected list URL after update, got {page.url}")
 
-    logger.info("Step 6: Verify row still present")
-    body = page.inner_text("section.content")
-    assert_contains(body, name, f"{name} not in list after update")
+    logger.info("Reopening the record to check what was saved")
+    page.locator(f"tr:has-text('{name}')").first.click()
+    assert_persisted(page, {"boost": "2.5"})
 
     logger.info("dataconfig update test completed")
 

@@ -1,4 +1,5 @@
 import logging
+from urllib.parse import urlparse
 
 from fess.test import assert_equal, assert_startswith
 from fess.test.i18n import t
@@ -7,6 +8,9 @@ from fess.test.ui import FessContext
 from playwright.sync_api import Playwright, sync_playwright
 
 logger = logging.getLogger(__name__)
+
+OLD_PASSWORD = "taro1234"  # what user/add.py set
+NEW_PASSWORD = "jiro5678"
 
 
 def setup(playwright: Playwright) -> FessContext:
@@ -17,6 +21,17 @@ def setup(playwright: Playwright) -> FessContext:
 
 def destroy(context: FessContext) -> None:
     context.close()
+
+
+def _login_landing(context: FessContext, username: str, password: str) -> str:
+    """Path a visitor lands on after submitting the login form."""
+    with context.guest_page() as page:
+        page.goto(context.url(f"/login/?browser_lang={context.lang}"))
+        page.fill(f'[placeholder="{t(Labels.LOGIN_PLACEHOLDER_USERNAME)}"]', username)
+        page.fill(f'[placeholder="{t(Labels.LOGIN_PLACEHOLDER_PASSWORD)}"]', password)
+        with page.expect_navigation():
+            page.click(f'button:has-text("{t(Labels.LOGIN)}")')
+        return urlparse(page.url).path
 
 
 def run(context: FessContext) -> None:
@@ -52,13 +67,20 @@ def run(context: FessContext) -> None:
 
     # Step 5: Update password
     logger.info("Step 5: Updating password")
-    page.fill("input[name=\"password\"]", "taro1234")
-    page.fill("input[name=\"confirmPassword\"]", "taro1234")
+    page.fill("input[name=\"password\"]", NEW_PASSWORD)
+    page.fill("input[name=\"confirmPassword\"]", NEW_PASSWORD)
 
     # Step 6: Submit update
     logger.info("Step 6: Submitting update")
     page.click(f"text={t(Labels.CRUD_BUTTON_UPDATE)}")
     assert_equal(page.url, context.url("/admin/user/"))
+
+    # A password is never shown again, so only signing in tells what was saved.
+    logger.info("Step 7: Signing in with the new and the old password")
+    path = _login_landing(context, label_name, NEW_PASSWORD)
+    assert_startswith(path, "/admin/", f"the new password of {label_name} was refused: {path}")
+    path = _login_landing(context, label_name, OLD_PASSWORD)
+    assert_startswith(path, "/login/", f"the old password of {label_name} still signs in: {path}")
 
     logger.info("User update test completed successfully")
 

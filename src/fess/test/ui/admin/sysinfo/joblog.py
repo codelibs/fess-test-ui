@@ -1,16 +1,18 @@
-"""Verify /admin/joblog/ page renders with expected structure."""
+"""Verify /admin/joblog/ renders its own controls."""
 import logging
 
 from playwright.sync_api import Playwright, sync_playwright
 
-from fess.test import assert_true
-from fess.test.i18n import t
-from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.admin._screen import assert_admin_screen
 
 logger = logging.getLogger(__name__)
 
 PAGE_URL = "/admin/joblog/"
+SELECTORS = (
+    # the form is only there once a job has run
+    'section.content form[action="/admin/joblog/"], section.content .empty-list-placeholder',
+)
 
 
 def setup(playwright: Playwright) -> FessContext:
@@ -25,19 +27,8 @@ def destroy(context: FessContext) -> None:
 
 def run(context: FessContext) -> None:
     logger.info("Starting joblog")
-    page = context.get_admin_page()
-    page.goto(context.url(PAGE_URL))
-    page.wait_for_load_state("domcontentloaded")
-
-    expected = [t(Labels.MENU_JOB_LOG)]
-    body = page.inner_text("body")
-    matched = [m for m in expected if m in body]
-    # Structural fallback ensures we caught the actual page, not an error/login redirect.
-    table_present = page.query_selector("table, form, .container") is not None
-    assert_true(matched or table_present,
-                f"page didn't render: none of {expected!r} in body and no table/form; first 300 chars: {body[:300]}")
-
-    logger.info(f"joblog completed (matched: {matched}, table_present: {table_present})")
+    assert_admin_screen(context, context.get_admin_page(), PAGE_URL, *SELECTORS)
+    logger.info("joblog completed")
 
 
 if __name__ == "__main__":

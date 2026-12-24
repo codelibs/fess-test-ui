@@ -545,9 +545,10 @@ def main():
     # Print summary to console
     collector.print_summary()
 
-    # Return appropriate exit code
-    summary = collector.get_summary()
-    if summary.failed > 0 or summary.errors > 0:
+    # all_passed is also False when the run broke before reaching the modules
+    # (login, browser launch). No module failed then, so counting results alone
+    # would report a run that tested nothing as a pass.
+    if not all_passed:
         logger.error("TEST SUITE FAILED")
         return 1
     else:

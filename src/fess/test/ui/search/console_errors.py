@@ -1,8 +1,10 @@
 """JS console error / page error detector across key pages.
 
 Listens for console.error() and pageerror events while navigating a
-fixed page set. Filters known noise (favicon 404 etc.) and fails on
-any remaining error.
+fixed page set and one cached document. Filters known noise (favicon 404 etc.)
+and fails on any remaining error, and on a theme view that is not rendered.
+
+Requires search/seed to have indexed the sample site.
 
 Detects bug categories:
   3. Functional failure (locale-dependent JS breakage)
@@ -14,18 +16,35 @@ from playwright.sync_api import Playwright, sync_playwright
 
 from fess.test import assert_true
 from fess.test.ui import FessContext
+from fess.test.ui.version import serves_theme
 
 logger = logging.getLogger(__name__)
 
 
-PAGES_TO_VISIT = [
-    "/",
-    "/search/",
-    "/help/",
-    "/admin/",
-    "/admin/dashboard/",
-    "/admin/badword/",
-]
+# page -> what shows that a theme view has been rendered (admin pages are JSPs)
+PAGES_TO_VISIT = {
+    "/": "#home-view:not([hidden])",
+    "/search/?q=page": "#results h3.title a.link",
+    "/search/advance/?q=page": "#advance-view:not([hidden])",
+    "/help/": "#help-view .help-section",
+    "/profile/": "#profile-view:not([hidden])",
+    "/admin/": None,
+    "/admin/dashboard/": None,
+    "/admin/badword/": None,
+}
+CACHE_LINK = "#results a.cache"
+# the same pages where Fess 15.8 and earlier render them as JSPs
+JSP_PAGES_TO_VISIT = {
+    "/": "#contentQuery",
+    "/search/?q=page": "#result h3.title a.link",
+    "/search/advance?q=page": "input[name=\"as.q\"]",
+    "/help/": "main h2",
+    "/profile/": "input[name=\"oldPassword\"]",
+    "/admin/": None,
+    "/admin/dashboard/": None,
+    "/admin/badword/": None,
+}
+JSP_CACHE_LINK = '#result a[href*="/cache/"]'
 
 
 _NOISE_PATTERNS = [
@@ -68,12 +87,24 @@ def run(context: FessContext) -> None:
     )
     raw_page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
 
-    for path in PAGES_TO_VISIT:
-        raw_page.goto(context.url(path))
+    def visit(url: str, ready) -> None:
+        raw_page.goto(url)
+        if ready:
+            raw_page.wait_for_selector(ready)
         try:
             raw_page.wait_for_load_state("networkidle", timeout=10000)
         except Exception as e:
-            logger.warning(f"networkidle wait timed out on {path}: {e}")
+            logger.warning(f"networkidle wait timed out on {url}: {e}")
+
+    theme = serves_theme(context)
+    pages = PAGES_TO_VISIT if theme else JSP_PAGES_TO_VISIT
+    cache_url = None
+    for path, ready in pages.items():
+        visit(context.url(path), ready)
+        if path.startswith("/search/?"):
+            cache_url = raw_page.eval_on_selector(
+                CACHE_LINK if theme else JSP_CACHE_LINK, "a => a.href")
+    visit(cache_url, "#cache-view:not([hidden])" if theme else None)
 
     significant = [e for e in errors if not _is_noise(e)]
     assert_true(

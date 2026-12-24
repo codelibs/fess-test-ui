@@ -4,6 +4,7 @@ from fess.test import assert_equal, assert_startswith
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.admin._persisted import assert_persisted
 from playwright.sync_api import Playwright, sync_playwright
 
 logger = logging.getLogger(__name__)
@@ -64,9 +65,11 @@ def run(context: FessContext) -> None:
     page.click(f'button:has-text("{t(Labels.CRUD_BUTTON_UPDATE)}")')
     assert_equal(page.url, context.url("/admin/keymatch/"))
 
-    logger.info("Keymatch update test completed successfully")
+    logger.info("Reopening the record to check what was saved")
+    page.click(f"text={label_name}")
+    assert_persisted(page, {"maxSize": "5"})
 
-    # TODO check content
+    logger.info("Keymatch update test completed successfully")
 
 
 if __name__ == "__main__":

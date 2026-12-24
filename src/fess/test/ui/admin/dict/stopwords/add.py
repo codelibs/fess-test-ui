@@ -1,7 +1,7 @@
 
 import logging
 
-from fess.test import assert_equal, assert_not_equal
+from fess.test import assert_contains, assert_equal, assert_not_equal
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
@@ -57,7 +57,10 @@ def run(context: FessContext) -> None:
 
     logger.info("Step 7: Verify entry was created (redirected to list page 1)")
     page.wait_for_load_state("domcontentloaded")
-    # Entry may be on any page; URL redirect to list/1 confirms creation succeeded
+    # the new entry is appended, past the entries the file ships with
+    page.goto(context.url("/admin/dict/stopwords/list/2?dictId=ZW4vc3RvcHdvcmRzLnR4dA=="))
+    assert_contains(page.inner_text("section.content"), label_name,
+                    f"{label_name} is not listed after creating it")
 
     logger.info("Stopwords dictionary add test completed successfully")
 

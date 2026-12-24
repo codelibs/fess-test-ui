@@ -1,18 +1,24 @@
-"""Type partial text into the search box and verify the page remains functional.
+"""Type a prefix into the JSP search box and verify the word is suggested.
 
-Suggest is an async dropdown populated from search history and admin suggest
-dict. On a fresh stack the dict is empty; this test therefore asserts DOM
-integrity (input still exists, page did not crash) rather than dropdown
-content."""
+The module first searches for a word and waits until the server suggests it.
+On Fess 15.8 the word may come from the documents, as the Suggest Indexer it
+runs first reads them too. Requires search/seed to have
+indexed the sample site.
+"""
 import logging
-import time
 
 from playwright.sync_api import Playwright, sync_playwright
 
-from fess.test import assert_true
+from fess.test import assert_contains, assert_true
 from fess.test.ui import FessContext
+from fess.test.ui.search._visitors import (prepare_suggest_index,
+                                           search_as_new_visitor, suggest_words,
+                                           wait_for_word)
 
 logger = logging.getLogger(__name__)
+
+WORD = "intro"
+PREFIX = "int"
 
 
 def setup(playwright: Playwright) -> FessContext:
@@ -25,26 +31,20 @@ def run(context: FessContext) -> None:
     logger.info("Starting search/suggest")
     page = context.get_wrapped_page() or context.get_admin_page()
 
+    prepare_suggest_index(context, page)
+    assert_true(search_as_new_visitor(context, WORD) > 0,
+                f"{WORD!r} finds nothing, so it is never suggested")
+    wait_for_word(lambda: suggest_words(context, PREFIX), WORD,
+                  f"the suggestions for {PREFIX!r}")
+
     page.goto(context.url("/search/"))
-    page.wait_for_load_state("domcontentloaded")
+    page.wait_for_load_state("networkidle")
+    page.click("#contentQuery")
+    page.type("#contentQuery", PREFIX, delay=100)
 
-    page.click("input[name=\"q\"]")
-    page.fill("input[name=\"q\"]", "")
-    page.type("input[name=\"q\"]", "int", delay=100)
-
-    time.sleep(3)
-
-    dropdown = (page.query_selector(".suggestor-result")
-                or page.query_selector(".suggest-result")
-                or page.query_selector("ul.dropdown-menu.show"))
-    if dropdown is None:
-        logger.warning("suggest dropdown not present — suggest dict may be empty; "
-                       "DOM integrity is OK as long as the input still exists")
-    else:
-        logger.info(f"suggest dropdown found")
-
-    assert_true(page.query_selector("input[name=\"q\"]") is not None,
-                "search input disappeared after typing")
+    page.wait_for_selector(".suggestorBox", state="visible")
+    assert_contains(page.inner_text(".suggestorBox"), WORD,
+                    f"{WORD!r} is not offered for {PREFIX!r}")
 
     logger.info("search/suggest completed")
 

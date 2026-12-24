@@ -5,6 +5,7 @@ from fess.test import assert_equal
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.cleanup import assert_absent
 from playwright.sync_api import Playwright, sync_playwright
 
 logger = logging.getLogger(__name__)
@@ -62,6 +63,7 @@ def run(context: FessContext) -> None:
     logger.info("Step 8: Confirm deletion")
     page.click('div.modal-footer button[name="delete"]')
     assert_equal(page.url, context.url("/admin/dict/synonym/list/1?dictId=c3lub255bS50eHQ="))
+    assert_absent(page, label_name, "the synonym dictionary")
 
     logger.info("Synonym dictionary delete test completed successfully")
 

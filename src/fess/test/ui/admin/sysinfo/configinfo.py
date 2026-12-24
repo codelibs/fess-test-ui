@@ -1,14 +1,24 @@
-"""Verify /admin/systeminfo/ page renders with expected structure."""
+"""Verify /admin/systeminfo/ renders its own controls."""
 import logging
+
 from playwright.sync_api import Playwright, sync_playwright
-from fess.test import assert_true
-from fess.test.i18n import t
-from fess.test.i18n.keys import Labels
+
 from fess.test.ui import FessContext
+from fess.test.ui.admin._screen import assert_admin_screen
+from fess.test.ui.version import fess_version
 
 logger = logging.getLogger(__name__)
 
 PAGE_URL = "/admin/systeminfo/"
+SELECTORS = (
+    '#envData:not(:empty)',
+    '#propData:not(:empty)',
+    '#fessPropData:not(:empty)',
+)
+# added to the screen in Fess 15.10
+NEWER_SELECTORS = (
+    '#systeminfo-fessprop-tab',
+)
 
 
 def setup(playwright: Playwright) -> FessContext:
@@ -23,22 +33,18 @@ def destroy(context: FessContext) -> None:
 
 def run(context: FessContext) -> None:
     logger.info("Starting configinfo")
-    page = context.get_admin_page()
-    page.goto(context.url(PAGE_URL))
-    page.wait_for_load_state("domcontentloaded")
-    expected = [t(Labels.SYSTEM_INFO_FESS_PROP_TITLE)]
-    body = page.inner_text("body")
-    matched = [m for m in expected if m in body]
-    # Structural fallback ensures we caught the actual page, not an error/login redirect.
-    table_present = page.query_selector("table, form, .container") is not None
-    assert_true(matched or table_present,
-                f"page didn't render: none of {expected!r} in body and no table/form; first 300 chars: {body[:300]}")
-    logger.info(f"configinfo completed (matched: {matched}, table_present: {table_present})")
+    selectors = SELECTORS
+    if fess_version(context) >= (15, 10):
+        selectors += NEWER_SELECTORS
+    assert_admin_screen(context, context.get_admin_page(), PAGE_URL, *selectors)
+    logger.info("configinfo completed")
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     with sync_playwright() as playwright:
         context = setup(playwright)
-        try: run(context)
-        finally: destroy(context)
+        try:
+            run(context)
+        finally:
+            destroy(context)
