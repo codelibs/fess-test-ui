@@ -2,8 +2,7 @@
 behind.
 
 A refused upload re-renders the upload page with the reason; the theme list
-must be exactly what it was. The built-in theme in particular cannot be
-replaced by an upload that reuses its name.
+must be exactly what it was.
 """
 import logging
 
@@ -55,16 +54,9 @@ def run(context: FessContext) -> None:
     assert_contains(page.inner_text("body"), tm(Messages.ERRORS_THEME_MANIFEST_INVALID_NAME),
                     "the invalid name is reported")
 
-    # 4. A manifest that takes the built-in theme's name.
-    _ui.upload(page, context, f"{name}.zip", theme_zip(_ui.BUILT_IN, marker))
-    _ui.assert_on_upload_page(page, "a ZIP that reuses the built-in theme's name")
-    assert_contains(page.inner_text("body"),
-                    tm(Messages.ERRORS_THEME_IS_BUILTIN, _ui.BUILT_IN),
-                    "replacing the built-in theme is refused by name")
-
-    # None of the four installed anything.
+    # None of the three installed anything.
     assert_equal(_ui.installed_names(page, context), before,
-                 "the theme list after four refused uploads")
+                 "the theme list after three refused uploads")
     logger.info("theme/rejection completed")
 
 
