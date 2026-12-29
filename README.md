@@ -216,6 +216,12 @@ The test suite covers the following Fess admin functionality:
 - **History**: Back/Forward, reload and deep links restore the same view
 - **Click redirect**: `/go/` appends the `hash` parameter only when it is a fragment (Fess 15.10+)
 
+### Storage
+- **Storage page**: against [shelfgate](https://github.com/codelibs/shelfgate) (S3 API, the `storage01` service), create a directory, upload, list, download, edit tags and delete (`TEST_MODULES=storage`)
+- **Storage crawl**: crawl a bucket with an `s3://` file crawling configuration and find the file (`TEST_MODULES=storage_crawl`)
+
+Both need the `fess-storage-s3` plugin, which each `compose-fess*.yaml` installs with `FESS_PLUGINS`; change its version together with the Fess image.
+
 ### Search Configuration
 - **Web Crawl Config**: Web crawling configuration management
 - **Web Authentication**: crawl a page behind BASIC authentication with and without a Web Authentication entry, and see the 401 on the failure URL list (`TEST_MODULES=webauth_crawl`)

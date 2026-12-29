@@ -6,6 +6,8 @@ services:
       - "SEARCH_ENGINE_HTTP_URL=http://searchtest01:9200"
       # Fess 15.11+ sends an admin/admin session to the password change before any other page; an empty list turns that off.
       - "FESS_JAVA_OPTS=-Dfess.config.password.invalid.admin.passwords="
+      # Since 15.9 the S3 storage client and the s3:// crawler are a plugin.
+      - "FESS_PLUGINS=fess-storage-s3:15.11.0-SNAPSHOT"
       - "FESS_DICTIONARY_PATH=${FESS_DICTIONARY_PATH:-/usr/share/elasticsearch/config/dictionary/}"
 #    ports:
 #      - "8080:8080"

@@ -29,6 +29,17 @@ services:
     networks:
       - searchtestnet
 
+  # S3-compatible storage for the storage page and the s3:// crawl tests. The
+  # keys are throwaway fixtures: the server holds no data and no port is published.
+  storage01:
+    image: ghcr.io/codelibs/shelfgate:v0.1.0
+    container_name: storage01
+    environment:
+      - "SHELFGATE_ACCESS_KEY=e2eadmin"
+      - "SHELFGATE_SECRET_KEY=e2e-fixture-only"
+    networks:
+      - searchtestnet
+
   sampledata01:
     build: ./sampledata
     container_name: sampledata01
