@@ -7,10 +7,15 @@ from fess.test import assert_true
 from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
+from fess.test.ui.version import STANDARD_THEME_SINCE, fess_version
 
 LIST_PATH = "/admin/theme/"
 UPLOAD_PATH = "/admin/theme/uploadpage/"
-BUILT_IN = "bootstrap"
+
+
+def built_in(context: FessContext) -> str:
+    """The name of the theme bundled with the Fess under test."""
+    return "standard" if fess_version(context) >= STANDARD_THEME_SINCE else "bootstrap"
 
 
 def open_list(page: Page, context: FessContext) -> None:

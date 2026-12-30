@@ -34,6 +34,10 @@ STATIC_THEME_SINCE = (15, 9)
 # modal from /api/v2/ui/config notifications.login instead.
 LOGIN_NOTIFICATION_IN_THEME_SINCE = (15, 10)
 
+# The first Fess that names the bundled theme "standard"; earlier releases call
+# it "bootstrap".
+STANDARD_THEME_SINCE = (15, 11)
+
 # Every /api/admin/* response is an ApiResult, whose envelope carries the
 # product version (major.minor, SystemHelper#getProductVersion) -- the 401
 # an unauthenticated caller gets included, on 15.8 as on 15.9. The admin API
