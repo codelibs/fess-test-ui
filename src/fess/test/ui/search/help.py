@@ -10,11 +10,11 @@ from playwright.sync_api import Playwright, sync_playwright
 from fess.test import assert_equal, assert_true
 from fess.test.ui import FessContext
 from fess.test.ui.search._theme import theme_locale
-from fess.test.ui.version import serves_theme
+from fess.test.ui.version import bundled_theme, serves_theme
 
 logger = logging.getLogger(__name__)
 
-HELP_PATH = "/themes/bootstrap/help/{locale}.json"
+HELP_PATH = "/themes/{theme}/help/{locale}.json"
 SECTIONS = "#help-view .help-section"
 
 
@@ -40,7 +40,8 @@ def run(context: FessContext) -> None:
         _check_jsp(context, page=context.get_wrapped_page() or context.get_admin_page())
         return
     page = context.get_wrapped_page() or context.get_admin_page()
-    expected = context.api_get(HELP_PATH.format(locale=theme_locale()))["sections"]
+    expected = context.api_get(HELP_PATH.format(theme=bundled_theme(context),
+                                               locale=theme_locale()))["sections"]
 
     page.goto(context.url(f"/help/?browser_lang={context.lang}"))
     page.wait_for_selector(SECTIONS)

@@ -1,8 +1,8 @@
 """The Fess version under test, and the switch between the two search UIs.
 
 Fess 15.9 (codelibs/fess#3460) serves the search pages -- /, /search, /help,
-/profile, /cache, /advance, /error/* -- from the bundled bootstrap
-theme SPA and renders errors in place; 15.8 and earlier serve JSPs
+/profile, /cache, /advance, /error/* -- from the bundled theme's
+SPA and renders errors in place; 15.8 and earlier serve JSPs
 and redirect errors through error/redirect.jsp. A module asserting one of the
 two UIs therefore keeps its JSP-era version next to it as <module>_jsp.py,
 and its run() starts with
@@ -27,7 +27,7 @@ from fess.test.ui import FessContext
 logger = logging.getLogger(__name__)
 
 # The first Fess whose search pages are the theme SPA.
-STATIC_THEME_SINCE = (15, 9)
+THEME_SINCE = (15, 9)
 
 # The first Fess whose JSP login page (/login/) no longer renders the
 # "login page notification" (fess#3728): the theme shows it in the login
@@ -89,10 +89,15 @@ GO_FRAGMENT_SINCE = (15, 10)
 USER_NAME_CONFLICT_SINCE = (15, 10)
 
 
+def bundled_theme(context: FessContext) -> str:
+    """The name of the theme bundled with the Fess under test."""
+    return "standard" if fess_version(context) >= STANDARD_THEME_SINCE else "bootstrap"
+
+
 def serves_theme(context: FessContext) -> bool:
     """Whether the search pages are the theme SPA (15.9+) rather than JSPs;
     for checks that differ only in where they look."""
-    return fess_version(context) >= STATIC_THEME_SINCE
+    return fess_version(context) >= THEME_SINCE
 
 
 def skip_before_theme(context: FessContext, module: str) -> bool:
@@ -100,16 +105,16 @@ def skip_before_theme(context: FessContext, module: str) -> bool:
     and earlier): modules written for the theme SPA only have nothing to
     check there."""
     version = fess_version(context)
-    if version >= STATIC_THEME_SINCE:
+    if version >= THEME_SINCE:
         return False
     logger.info(f"Fess {version[0]}.{version[1]} serves JSP search pages: skipping {module}")
     return True
 
 
 def run_jsp_variant(context: FessContext, jsp_module: ModuleType,
-                    since: Tuple[int, int] = STATIC_THEME_SINCE) -> bool:
+                    since: Tuple[int, int] = THEME_SINCE) -> bool:
     """Run jsp_module on Fess older than `since` (default
-    STATIC_THEME_SINCE); return whether it ran, i.e. whether the caller
+    THEME_SINCE); return whether it ran, i.e. whether the caller
     should stop there."""
     version = fess_version(context)
     if version >= since:

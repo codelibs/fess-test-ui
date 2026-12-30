@@ -21,7 +21,7 @@ from fess.test.i18n import t
 from fess.test.i18n.keys import Labels
 from fess.test.ui import FessContext
 from fess.test.ui.search._theme import BUNDLE_PATH, theme_locale
-from fess.test.ui.version import serves_theme
+from fess.test.ui.version import bundled_theme, serves_theme
 
 logger = logging.getLogger(__name__)
 
@@ -103,8 +103,9 @@ def run(context: FessContext) -> None:
             _check_no_untranslated_keys(body, path)
             _check_no_jsp_residue(body, path)
     else:
-        keys = sorted(set(context.api_get(BUNDLE_PATH.format(locale="en")))
-                      | set(context.api_get(BUNDLE_PATH.format(locale=theme_locale()))))
+        theme = bundled_theme(context)
+        keys = sorted(set(context.api_get(BUNDLE_PATH.format(theme=theme, locale="en")))
+                      | set(context.api_get(BUNDLE_PATH.format(theme=theme, locale=theme_locale()))))
         for path, ready in THEME_PAGES.items():
             page.goto(context.url(f"{path}browser_lang={context.lang}"))
             page.wait_for_selector(ready)

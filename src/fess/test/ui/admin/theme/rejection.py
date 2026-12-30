@@ -14,6 +14,7 @@ from fess.test.i18n.message_keys import Messages
 from fess.test.ui import FessContext
 from fess.test.ui.admin.theme import _ui
 from fess.test.ui.admin.theme._zip import theme_zip
+from fess.test.ui.version import bundled_theme
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ def run(context: FessContext) -> None:
     logger.info("Starting theme/rejection")
     page = context.get_admin_page()
     before = _ui.installed_names(page, context)
-    assert_contains(before, _ui.built_in(context), "the built-in theme is listed")
+    assert_contains(before, bundled_theme(context), "the built-in theme is listed")
 
     name = "e2e" + context.generate_str(8).lower()
     marker = f"marker-{name}"
