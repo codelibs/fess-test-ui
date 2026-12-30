@@ -1,10 +1,10 @@
-"""Strings from the bootstrap theme's own i18n bundle.
+"""Strings from the bundled theme's own i18n bundle.
 
 Since fess#3460 the search pages (/, /search, /help, /profile, /cache,
-/advance, /error/*) are the built-in bootstrap theme SPA, not JSPs.
+/advance, /error/*) are the built-in theme SPA, not JSPs.
 The SPA does not render fess_label/fess_message text: it localizes itself
 from its own JSON bundle, served at
-/themes/bootstrap/i18n/messages.<locale>.json, where <locale> is the Fess
+/themes/<name>/i18n/messages.<locale>.json, where <locale> is the Fess
 locale with a hyphen (pt_BR -> pt-BR). Assertions on SPA-rendered text
 therefore read that bundle, the same way labels are read through t().
 
@@ -15,8 +15,9 @@ from typing import Dict
 
 from fess.test.i18n import selected_lang
 from fess.test.ui import FessContext
+from fess.test.ui.version import bundled_theme
 
-BUNDLE_PATH = "/themes/bootstrap/i18n/messages.{locale}.json"
+BUNDLE_PATH = "/themes/{theme}/i18n/messages.{locale}.json"
 
 _bundles: Dict[str, dict] = {}
 
@@ -49,7 +50,8 @@ def tt(context: FessContext, key: str, *args: str) -> str:
     """
     locale = theme_locale()
     if locale not in _bundles:
-        _bundles[locale] = context.api_get(BUNDLE_PATH.format(locale=locale))
+        _bundles[locale] = context.api_get(
+            BUNDLE_PATH.format(theme=bundled_theme(context), locale=locale))
     text = _bundles[locale][key]
     for index, value in enumerate(args):
         text = text.replace("{" + str(index) + "}", value)

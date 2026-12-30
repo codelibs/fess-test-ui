@@ -4,7 +4,7 @@ how GoAction's two failure paths are answered.
 /go/ is the redirect-and-click-log hop behind every search-result click, and
 nothing else in the suite touches it.
 
-Since fess#3460, /search is the bootstrap theme SPA. It renders the
+Since fess#3460, /search is the theme SPA. It renders the
 title link's href as the /go/ URL up front --
 go/?rt=<#rt>&docId=<data-id>&queryId=<#queryId>&order=<n>, relative to the
 <base href> Fess injects -- with the document URL kept in data-uri. There is

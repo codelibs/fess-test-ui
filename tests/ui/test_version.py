@@ -77,9 +77,15 @@ def test_parse_version_rejects_non_versions(text):
 
 
 def test_versions_compare_numerically_not_as_text():
-    assert version.parse_version("15.10") >= version.STATIC_THEME_SINCE
-    assert version.parse_version("15.8") < version.STATIC_THEME_SINCE
-    assert version.parse_version("14.19") < version.STATIC_THEME_SINCE
+    assert version.parse_version("15.10") >= version.THEME_SINCE
+    assert version.parse_version("15.8") < version.THEME_SINCE
+    assert version.parse_version("14.19") < version.THEME_SINCE
+
+
+@pytest.mark.parametrize("ver,name", [("15.10", "bootstrap"), ("15.11", "standard"), ("16.0", "standard")])
+def test_bundled_theme_is_named_standard_from_15_11(monkeypatch, ver, name):
+    _serve(monkeypatch, 401, _api_result(ver))
+    assert version.bundled_theme(_FakeContext()) == name
 
 
 def test_fess_version_reads_the_admin_api_envelope_once(monkeypatch):

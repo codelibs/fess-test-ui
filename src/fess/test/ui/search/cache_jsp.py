@@ -27,7 +27,7 @@ snapshot and its DOM is readable here.
   renders <la:errors>, so /error/ shows the docid_not_found text;
   error/notFound.jsp renders neither <la:errors> nor the message_key
   parameter (it only prints labels.page_not_found_title, labels.check_url
-  and ${url}). message_key is there for StaticThemeResponder's SPA themes,
+  and ${url}). message_key is there for ThemeResponder's SPA themes,
   not for the JSP theme this suite drives -- so here the landing URL and its
   query string are the observables.
 
