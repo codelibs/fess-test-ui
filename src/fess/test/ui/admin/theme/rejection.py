@@ -32,7 +32,7 @@ def run(context: FessContext) -> None:
     logger.info("Starting theme/rejection")
     page = context.get_admin_page()
     before = _ui.installed_names(page, context)
-    assert_contains(before, _ui.BUILT_IN, "the built-in theme is listed")
+    assert_contains(before, _ui.built_in(context), "the built-in theme is listed")
 
     name = "e2e" + context.generate_str(8).lower()
     marker = f"marker-{name}"
