@@ -1,10 +1,11 @@
 """
 Seed module for search UI tests.
 
-Registers a webconfig pointing at http://sampledata01/, attaches two
-labels, triggers the Default Crawler via the scheduler, and polls the
-search API (v2 /api/v2/search, falling back to v1 /api/v1/documents)
-until at least SEED_MIN_DOCS documents are indexed.
+Creates two labels, registers a webconfig pointing at http://sampledata01/,
+triggers the Default Crawler via the scheduler, and polls the search API
+(v2 /api/v2/search, falling back to v1 /api/v1/documents) until at least
+SEED_MIN_DOCS documents are indexed. The crawler gives a document a label
+when its URL matches the label's included paths.
 
 Runs once per test run, before any search/* module.
 """
@@ -93,16 +94,6 @@ def _create_webconfig(page, context: FessContext) -> None:
     # every one the integration workflows start after it).
     page.fill("input[name=\"intervalTime\"]", "100")
     page.fill("textarea[name=\"description\"]", "E2E sampledata (managed by search/seed)")
-
-    # Attach both labels. The labelTypeIds select is hidden by display:none in
-    # Fess 15 — make the parent div visible first, then select by display text.
-    page.evaluate(
-        "document.querySelector('select[name=\"labelTypeIds\"]')"
-        ".closest('.form-group').style.display = 'block'"
-    )
-    page.select_option("select[name=\"labelTypeIds\"]",
-                       label=[LABEL_A_NAME, LABEL_B_NAME])
-
     page.click(f'button:has-text("{t(Labels.CRUD_BUTTON_CREATE)}")')
     page.wait_for_load_state("domcontentloaded")
     assert_true(page.url.endswith("/admin/webconfig/"),
