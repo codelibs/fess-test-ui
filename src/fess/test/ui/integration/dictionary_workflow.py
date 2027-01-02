@@ -21,6 +21,11 @@ def _last_page(page: "Page") -> int:
     be read, and says so: a silent fall back to page 1 looks exactly like a
     record that was never created.
     """
+    # The pager is rendered only for a list with entries, and en/protwords.txt
+    # can be shipped without any.
+    page.wait_for_selector("div.col-sm-2, .empty-list-placeholder")
+    if page.locator(".empty-list-placeholder").count() > 0:
+        return 1
     page_info: str = page.inner_text("div.col-sm-2")
     match = re.search(r'(\d+)/(\d+)', page_info)
     if not match:
