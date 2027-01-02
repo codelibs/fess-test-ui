@@ -43,7 +43,8 @@ def run(context: FessContext) -> None:
     # Click text=maine
     logger.info("Step 4: Open entry details")
     page.click(f"text={label_name}")
-    assert_equal(page.url, context.url("/admin/dict/protwords/details/ZW4vcHJvdHdvcmRzLnR4dA%3D%3D/4/2"))
+    # The entry id depends on how many entries en/protwords.txt ships with.
+    assert_startswith(page.url, context.url("/admin/dict/protwords/details/ZW4vcHJvdHdvcmRzLnR4dA%3D%3D/4/"))
 
     # Click text=削除
     logger.info("Step 5: Click delete button")
